@@ -99,17 +99,36 @@ class $modify(SilencePlayLayer, PlayLayer) {
 };
 
 // Green dot = mute is on for this level, red = off.
-static void paintDot(CCDrawNode* dot, GJGameLevel* level) {
-    auto color = level::isActive(level)
-        ? ccColor4F { .15f, .9f, .25f, 1.f }
-        : ccColor4F { .95f, .2f, .2f, 1.f };
-    dot->clear();
-    dot->drawDot({ 0.f, 0.f }, 5.f, ccColor4F { 1.f, 1.f, 1.f, 1.f });
-    dot->drawDot({ 0.f, 0.f }, 3.8f, color);
+static void paintDot(CCNode* dot, GJGameLevel* level) {
+    bool active = level::isActive(level);
+    if (auto on = dot->getChildByID("on")) on->setVisible(active);
+    if (auto off = dot->getChildByID("off")) off->setVisible(!active);
+}
+
+static CCNode* createDot() {
+    auto dot = CCNode::create();
+    auto on = CCSprite::create("dot-on.png"_spr);
+    auto off = CCSprite::create("dot-off.png"_spr);
+    if (on) {
+        on->setID("on");
+        dot->addChild(on);
+    }
+    if (off) {
+        off->setID("off");
+        dot->addChild(off);
+    }
+    return dot;
 }
 
 // Pause menu button that opens the mute popup.
 class $modify(SilencePauseLayer, PauseLayer) {
+    static void onModify(auto& self) {
+        // run after Node IDs and other mods, so the left column already exists
+        if (!self.setHookPriorityPost("PauseLayer::customSetup", Priority::Late)) {
+            log::warn("Could not set PauseLayer::customSetup hook priority");
+        }
+    }
+
     void customSetup() {
         PauseLayer::customSetup();
 
@@ -121,9 +140,9 @@ class $modify(SilencePauseLayer, PauseLayer) {
             "headphones.png"_spr, 1.f, CircleBaseColor::Green, CircleBaseSize::Medium
         );
         if (!sprite) return;
-        sprite->setScale(36.f / sprite->getContentWidth());
+        sprite->setScale(28.f / sprite->getContentWidth());
 
-        Ref<CCDrawNode> dot = CCDrawNode::create();
+        Ref<CCNode> dot = createDot();
         paintDot(dot, play->m_level);
 
         auto button = CCMenuItemExt::createSpriteExtra(sprite, [dot](CCMenuItemSpriteExtra*) {
@@ -135,18 +154,19 @@ class $modify(SilencePauseLayer, PauseLayer) {
         button->setID("settings-button"_spr);
 
         // dot sits at the top right of the button
-        dot->setPosition({ button->getContentWidth() * .87f, button->getContentHeight() * .87f });
+        dot->setPosition({ button->getContentWidth() * .85f, button->getContentHeight() * .85f });
         button->addChild(dot, 10);
 
-        // join the left button column (Node IDs mod), or make our own in the same place
-        auto menu = this->getChildByID("left-button-menu");
-        if (menu) {
+        // join the left button column made by Node IDs
+        if (auto menu = this->getChildByID("left-button-menu")) {
             menu->addChild(button);
             menu->updateLayout();
         }
         else {
+            // should not happen: use the bottom left corner so nothing gets covered
+            log::warn("left-button-menu not found");
             auto ownMenu = CCMenu::create();
-            ownMenu->setPosition({ 36.f, CCDirector::get()->getWinSize().height / 2 });
+            ownMenu->setPosition({ 24.f, 24.f });
             ownMenu->addChild(button);
             this->addChild(ownMenu, 10);
         }

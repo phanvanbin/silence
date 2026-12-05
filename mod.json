@@ -3,9 +3,9 @@
     "gd": {
         "win": "2.2091"
     },
-    "id": "kacygd.silence",
+    "id": "yourname.discord-silence",
     "name": "Discord Silence",
-    "version": "v1.6.0",
+    "version": "v1.6.1",
     "developer": "yourname",
     "description": "Mutes Discord (your mic stays on) when you reach a set percentage.",
     "resources": {
@@ -13,7 +13,9 @@
             "resources/*.wav"
         ],
         "sprites": [
-            "resources/headphones.png"
+            "resources/headphones.png",
+            "resources/dot-on.png",
+            "resources/dot-off.png"
         ]
     },
     "settings": {
@@ -75,6 +77,12 @@
                     }
                 ]
             }
+        }
+    },
+    "dependencies": {
+        "geode.node-ids": {
+            "version": ">=v1.23.0",
+            "required": true
         }
     }
 }
