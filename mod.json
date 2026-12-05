@@ -1,0 +1,43 @@
+{
+    "geode": "6.1.0",
+    "gd": {
+        "win": "2.2091"
+    },
+    "id": "yourname.discord-silence",
+    "name": "Discord Silence",
+    "version": "v1.4.0",
+    "developer": "yourname",
+    "description": "Tat tieng Discord (van giu mic) khi dat toi mot moc phan tram.",
+    "resources": {
+        "files": [
+            "resources/*.wav"
+        ]
+    },
+    "settings": {
+        "enabled": {
+            "type": "bool",
+            "name": "Bat mod",
+            "default": true
+        },
+        "cue": {
+            "type": "bool",
+            "name": "Phat am bao",
+            "default": true
+        },
+        "unmute-on-pause": {
+            "type": "bool",
+            "name": "Nghe lai khi pause",
+            "default": true
+        },
+        "in-practice": {
+            "type": "bool",
+            "name": "Dung trong Practice",
+            "default": false
+        },
+        "in-startpos": {
+            "type": "bool",
+            "name": "Dung voi StartPos",
+            "default": false
+        }
+    }
+}
