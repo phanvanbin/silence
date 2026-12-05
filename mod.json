@@ -5,39 +5,76 @@
     },
     "id": "yourname.discord-silence",
     "name": "Discord Silence",
-    "version": "v1.4.0",
+    "version": "v1.6.0",
     "developer": "yourname",
-    "description": "Tat tieng Discord (van giu mic) khi dat toi mot moc phan tram.",
+    "description": "Mutes Discord (your mic stays on) when you reach a set percentage.",
     "resources": {
         "files": [
             "resources/*.wav"
+        ],
+        "sprites": [
+            "resources/headphones.png"
         ]
     },
     "settings": {
         "enabled": {
             "type": "bool",
-            "name": "Bat mod",
+            "name": "Enable Mod",
             "default": true
         },
         "cue": {
             "type": "bool",
-            "name": "Phat am bao",
+            "name": "Play Sound Cues",
             "default": true
         },
         "unmute-on-pause": {
             "type": "bool",
-            "name": "Nghe lai khi pause",
+            "name": "Unmute on Pause",
             "default": true
         },
         "in-practice": {
             "type": "bool",
-            "name": "Dung trong Practice",
+            "name": "Use in Practice Mode",
             "default": false
         },
         "in-startpos": {
             "type": "bool",
-            "name": "Dung voi StartPos",
+            "name": "Use with StartPos",
             "default": false
+        },
+        "mute-sound": {
+            "type": "file",
+            "name": "Mute Sound",
+            "description": "Your own .wav file to play on mute. Leave at default to use the built-in sound.",
+            "default": "{mod_config_dir}/mute.wav",
+            "control": {
+                "dialog": "open",
+                "filters": [
+                    {
+                        "description": "WAV audio",
+                        "files": [
+                            "*.wav"
+                        ]
+                    }
+                ]
+            }
+        },
+        "unmute-sound": {
+            "type": "file",
+            "name": "Unmute Sound",
+            "description": "Your own .wav file to play on unmute. Leave at default to use the built-in sound.",
+            "default": "{mod_config_dir}/unmute.wav",
+            "control": {
+                "dialog": "open",
+                "filters": [
+                    {
+                        "description": "WAV audio",
+                        "files": [
+                            "*.wav"
+                        ]
+                    }
+                ]
+            }
         }
     }
 }

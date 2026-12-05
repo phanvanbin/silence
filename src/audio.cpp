@@ -9,6 +9,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <thread>
 
@@ -19,6 +20,10 @@ namespace {
     bool g_cue = true;
     bool g_quit = false;
     std::thread* g_thread = nullptr;
+    // bumped on every new request so the worker wakes up
+    unsigned g_version = 0;
+    std::optional<std::chrono::steady_clock::time_point> g_unmuteAt;
+    std::wstring g_customMute, g_customUnmute;
     std::wstring g_marker, g_muteSound, g_unmuteSound;
 
     template <class T>
@@ -39,7 +44,7 @@ namespace {
         return false;
     }
 
-    // Có tiến trình Discord desktop nào đang chạy không (kể cả thu nhỏ ở khay).
+    // Is any Discord desktop process running (including minimized to tray)?
     bool discordRunning() {
         HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if (snapshot == INVALID_HANDLE_VALUE) return false;
@@ -68,8 +73,8 @@ namespace {
         return isDiscordName(name.c_str());
     }
 
-    // Gọi fn(control) cho mọi audio session của Discord.
-    // flow: eRender = thiết bị phát, eCapture = thiết bị thu (micro).
+    // Calls fn(control) for every Discord audio session.
+    // flow: eRender = output devices, eCapture = input devices (microphones).
     template <class F>
     void forEachDiscordControl(EDataFlow flow, F fn) {
         Com<IMMDeviceEnumerator> enumerator;
@@ -109,7 +114,7 @@ namespace {
         }
     }
 
-    // Gọi fn(volume, id) cho mọi session phát tiếng của Discord.
+    // Calls fn(volume, id) for every Discord playback session.
     template <class F>
     void forEachDiscordSession(F fn) {
         forEachDiscordControl(eRender, [&](IAudioSessionControl2* control) {
@@ -125,8 +130,8 @@ namespace {
         });
     }
 
-    // Discord đang thu micro => đang ở trong voice. Tự mute mic trong Discord
-    // thường vẫn giữ luồng thu, còn rời voice thì luồng thu dừng.
+    // Discord capturing the mic => in voice. Self-muting in Discord normally
+    // keeps the capture stream open, while leaving voice stops it.
     bool inVoice() {
         bool active = false;
         forEachDiscordControl(eCapture, [&](IAudioSessionControl2* control) {
@@ -146,16 +151,16 @@ namespace {
         if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
     }
 
-    // Chỉ tắt những session đang có tiếng, để không đụng vào cái bạn tự mute.
+    // Only mute audible sessions, so ones the user muted are left alone.
     int mute(std::set<std::wstring>& ours) {
-        // không mở Discord hoặc không ở trong voice thì không làm gì, cũng không phát âm báo
+        // no Discord or not in voice: do nothing and play no sound
         if (!discordRunning() || !inVoice()) return 0;
 
         int changed = 0;
         forEachDiscordSession([&](ISimpleAudioVolume* volume, std::wstring const& id) {
             BOOL muted = FALSE;
             if (FAILED(volume->GetMute(&muted)) || muted) return;
-            // ghi dấu trước khi tắt, phòng khi game crash ngay sau đó
+            // write the marker before muting, in case the game crashes right after
             writeMarker();
             if (SUCCEEDED(volume->SetMute(TRUE, nullptr))) {
                 ours.insert(id);
@@ -165,7 +170,7 @@ namespace {
         return changed;
     }
 
-    // all = true: dùng để khôi phục sau crash (không còn danh sách trong bộ nhớ).
+    // all = true: crash recovery (the in-memory list is gone).
     int unmute(std::set<std::wstring>& ours, bool all) {
         int changed = 0;
         forEachDiscordSession([&](ISimpleAudioVolume* volume, std::wstring const& id) {
@@ -179,9 +184,14 @@ namespace {
         return changed;
     }
 
-    void playSound(std::wstring const& path) {
-        // đi theo âm lượng Windows, không phụ thuộc thanh SFX trong game
-        PlaySoundW(path.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+    // follows Windows volume, independent of the in-game SFX slider
+    bool tryPlay(std::wstring const& path) {
+        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return false;
+        return PlaySoundW(path.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+    }
+
+    void playSound(std::wstring const& custom, std::wstring const& builtIn) {
+        if (!tryPlay(custom)) tryPlay(builtIn);
     }
 
     void worker() {
@@ -190,30 +200,44 @@ namespace {
         bool applied = false;
 
         std::unique_lock lock(g_mutex);
-        while (true) {
-            // còn dấu mà không ở trạng thái tắt tiếng => cần khôi phục, thử lại mỗi 3 giây
+        while (!g_quit) {
+            if (g_unmuteAt && std::chrono::steady_clock::now() >= *g_unmuteAt) {
+                g_unmuteAt.reset();
+                g_wantMute = false;
+            }
+
+            if (g_wantMute != applied) {
+                applied = g_wantMute;
+                bool cue = g_cue;
+                auto custom = applied ? g_customMute : g_customUnmute;
+                lock.unlock();
+                int count = applied ? mute(ours) : unmute(ours, false);
+                // only play a sound if something actually changed
+                if (cue && count > 0) playSound(custom, applied ? g_muteSound : g_unmuteSound);
+                lock.lock();
+                continue;
+            }
+
+            // marker present while not muting => restore needed, retry every 3 seconds
             if (!applied && markerExists()) {
                 lock.unlock();
                 if (discordRunning()) unmute(ours, ours.empty());
-                // session cũ đã biến mất (Discord khởi động lại) thì lần sau mở tất cả
+                // old sessions are gone (Discord restarted): unmute all next time
                 if (markerExists()) ours.clear();
                 lock.lock();
             }
 
-            auto changed = [&] { return g_quit || g_wantMute != applied; };
-            if (!applied && markerExists()) g_cv.wait_for(lock, std::chrono::seconds(3), changed);
-            else g_cv.wait(lock, changed);
+            // a request may have arrived while the lock was released
+            if (g_quit || g_wantMute != applied) continue;
 
-            if (g_quit) break;
-            if (g_wantMute == applied) continue;
-
-            applied = g_wantMute;
-            bool cue = g_cue;
-            lock.unlock();
-            int count = applied ? mute(ours) : unmute(ours, false);
-            // chỉ báo khi thật sự có thay đổi
-            if (cue && count > 0) playSound(applied ? g_muteSound : g_unmuteSound);
-            lock.lock();
+            unsigned seen = g_version;
+            auto woken = [&] { return g_quit || g_version != seen; };
+            if (g_unmuteAt) {
+                auto deadline = *g_unmuteAt;
+                g_cv.wait_until(lock, deadline, woken);
+            }
+            else if (!applied && markerExists()) g_cv.wait_for(lock, std::chrono::seconds(3), woken);
+            else g_cv.wait(lock, woken);
         }
         lock.unlock();
 
@@ -231,12 +255,32 @@ namespace audio {
         g_thread = new std::thread(worker);
     }
 
+    void setCustomSounds(std::wstring muteSound, std::wstring unmuteSound) {
+        std::lock_guard lock(g_mutex);
+        g_customMute = std::move(muteSound);
+        g_customUnmute = std::move(unmuteSound);
+    }
+
     void request(bool mute, bool playCue) {
         {
             std::lock_guard lock(g_mutex);
-            if (g_wantMute == mute) return;
+            // called every frame: do nothing unless something changes
+            if (g_wantMute == mute && !g_unmuteAt) return;
+            g_unmuteAt.reset();
             g_wantMute = mute;
             g_cue = playCue;
+            g_version++;
+        }
+        g_cv.notify_one();
+    }
+
+    void unmuteAfter(std::chrono::milliseconds delay, bool playCue) {
+        {
+            std::lock_guard lock(g_mutex);
+            if (!g_wantMute) return;
+            g_unmuteAt = std::chrono::steady_clock::now() + delay;
+            g_cue = playCue;
+            g_version++;
         }
         g_cv.notify_one();
     }

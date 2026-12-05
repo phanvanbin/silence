@@ -1,40 +1,47 @@
 # Discord Silence (Windows, GD 2.2091, Geode 6.1.0)
 
-Đến mốc % đã đặt: bạn không nghe Discord nữa, nhưng mọi người vẫn nghe mic của bạn.
+Once you reach the set percentage you stop hearing Discord, but others still hear your mic.
 
-## Build trên máy
-Cần Visual Studio (C++), CMake, Geode CLI và SDK 6.1.0.
+## Build locally
+Requires Visual Studio (C++), CMake, Geode CLI and SDK 6.1.0.
 
     geode sdk update
     geode sdk install-binaries
     geode build
 
-## Build bằng GitHub (không cần cài gì)
-Đưa toàn bộ thư mục (kể cả `.github`) lên một repo, mở tab Actions,
-đợi build xong rồi tải artifact `discord-silence`. Chép file `.geode` vào
+## Build on GitHub
+Upload the project (including `.github`) to a repository, open the Actions tab,
+then download the `discord-silence` artifact. Copy the `.geode` file into
 `Geometry Dash\geode\mods`.
 
-## Trước khi dùng
-Đổi `yourname` trong `mod.json` thành tên của bạn (chữ thường, không dấu cách).
+## Before building
+Replace `yourname` in `mod.json` with your name (lowercase, no spaces).
 
-## Nút trong menu pause
-Nút **Discord** ở góc trên bên trái màn hình pause. Chấm ở góc nút:
-xanh là mute đang bật cho level này, đỏ là đang tắt.
+## Pause menu button
+The round headphones button is in the left column of the pause screen. Its dot is green
+when mute is on for the level and red when it is off.
 
-Bấm nút để bật/tắt mute và đặt %. Cả hai được nhớ riêng từng level.
-Level mới: bật, 50%. Setting "Bat mod" tắt thì mọi level đều không mute.
+Press it to toggle mute and set the percentage. Both are remembered per level.
+New levels start enabled at 50%. Turning off "Enable Mod" disables every level.
 
-Level tự làm trong editor được nhận theo tên, đổi tên thì mất cài đặt riêng.
+Editor levels are identified by name, so renaming one resets its settings.
 
-## Kiểm tra nhanh
-1. Vào voice, đặt % thấp trong bảng (ví dụ 5) rồi chơi một level thường.
-2. Đến mốc: nghe âm báo, Volume Mixer hiện Discord bị mute, bạn bè vẫn nghe bạn.
-3. Chết / pause / thoát: Discord có tiếng lại.
+## Level complete
+Discord stays muted for 5 seconds after you complete a level, so you can hear the
+completion sound. Restarting or quitting unmutes right away.
 
-## Lưu ý
-- Chỉ mute khi bạn đang ở trong voice (nhận biết qua việc Discord đang dùng micro).
-  Không mở Discord hoặc không ở voice thì không mute, không phát âm báo.
-- Âm báo theo âm lượng Windows của Geometry Dash trong Volume Mixer, phát ở thiết bị mặc định.
-- Chưa áp dụng cho level platformer.
-- Nếu bạn tự mute Discord trong Volume Mixer thì mod không đụng vào.
-- Nếu Discord vẫn câm sau khi game crash: mở lại game, hoặc bật lại trong Volume Mixer.
+## Custom sounds
+In the mod settings, pick your own `.wav` files for "Mute Sound" and "Unmute Sound".
+MP3 is not supported; convert it to WAV first. Reset the setting to get the built-in sound.
+
+## Quick test
+1. Join a voice channel, set a low percentage (such as 5) and play a normal level.
+2. At that point you hear the cue, Discord shows as muted in Volume Mixer, and friends still hear you.
+3. Die, pause or quit: Discord is audible again.
+
+## Notes
+- Mutes only while you are in voice (detected by Discord using the microphone).
+- Sound cues follow Geometry Dash's volume in Volume Mixer and play on the default device.
+- Platformer levels are not supported.
+- A Discord session you muted yourself is left alone.
+- If Discord stays muted after a crash, reopen the game or unmute it in Volume Mixer.

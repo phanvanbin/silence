@@ -10,7 +10,6 @@
 
 using namespace geode::prelude;
 
-// Font của game không có dấu tiếng Việt nên chữ trong game để không dấu.
 class SilencePopup : public geode::Popup {
 protected:
     Ref<GJGameLevel> m_level;
@@ -30,7 +29,7 @@ protected:
         m_onChange = std::move(onChange);
         this->setTitle("Discord Mute");
 
-        this->addLabel("Bat mute", 15.f);
+        this->addLabel("Enable mute", 15.f);
         auto toggle = Toggler::createWithStandardSprites(.8f, [this](Toggler*, bool on) {
             level::setEnabled(m_level, on);
             if (!on) audio::request(false, Mod::get()->getSettingValue<bool>("cue"));
@@ -39,7 +38,7 @@ protected:
         toggle->setToggled(level::isEnabled(level));
         m_mainLayer->addChildAtPosition(toggle, Anchor::Right, { -55.f, 15.f });
 
-        this->addLabel("Mute tu %", -30.f);
+        this->addLabel("Mute at %", -30.f);
         m_input = TextInput::create(75.f, "50");
         m_input->setCommonFilter(CommonFilter::UFloat);
         m_input->setMaxCharCount(6);
@@ -47,7 +46,7 @@ protected:
         m_mainLayer->addChildAtPosition(m_input, Anchor::Right, { -60.f, -30.f });
 
         if (!Mod::get()->getSettingValue<bool>("enabled")) {
-            auto warning = CCLabelBMFont::create("Mod dang tat trong setting", "chatFont.fnt");
+            auto warning = CCLabelBMFont::create("Mod is disabled in settings", "chatFont.fnt");
             warning->setScale(.6f);
             warning->setColor({ 255, 90, 90 });
             m_mainLayer->addChildAtPosition(warning, Anchor::Bottom, { 0.f, 15.f });
@@ -56,7 +55,7 @@ protected:
     }
 
 public:
-    // Lưu % khi đóng bảng. Ô trống hoặc không hợp lệ thì giữ mức cũ.
+    // Save the % on close. Empty or invalid input keeps the old value.
     void onClose(CCObject* sender) override {
         if (auto value = utils::numFromString<float>(std::string(m_input->getString()))) {
             level::setPercent(m_level, value.unwrap());

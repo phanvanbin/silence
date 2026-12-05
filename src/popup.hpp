@@ -2,5 +2,5 @@
 #include <Geode/Geode.hpp>
 #include <functional>
 
-// onChange được gọi khi người chơi đổi cài đặt, để cập nhật chấm trên nút.
+// onChange runs when the player changes a setting, to refresh the dot.
 void showSilencePopup(GJGameLevel* level, std::function<void()> onChange);

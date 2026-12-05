@@ -4,12 +4,12 @@
 #include <algorithm>
 #include <string>
 
-// Cài đặt riêng cho từng level, được lưu lại giữa các lần chơi.
+// Per-level settings, kept between sessions.
 namespace level {
-    // % cho level chưa từng đặt.
+    // % for levels that were never configured.
     constexpr double DEFAULT_PERCENT = 50.0;
 
-    // Level đang tự làm chưa có ID nên dùng tên.
+    // Editor levels have no ID yet, so use the name.
     inline std::string key(GJGameLevel* level) {
         int id = level->m_levelID.value();
         if (level->m_levelType != GJLevelType::Editor && id > 0) {
@@ -22,22 +22,22 @@ namespace level {
         return geode::Mod::get()->getSavedValue<bool>(key(level) + "-on", true);
     }
 
-    // Mute có thật sự hoạt động ở level này không.
+    // Whether mute actually applies to this level.
     inline bool isActive(GJGameLevel* level) {
         return geode::Mod::get()->getSettingValue<bool>("enabled") && isEnabled(level);
     }
 
     inline double percent(GJGameLevel* level) {
         double value = geode::Mod::get()->getSavedValue<double>(key(level) + "-percent", DEFAULT_PERCENT);
-        // bản cũ lưu -1 nghĩa là chưa đặt
+        // older versions stored -1 for "not set"
         if (value < 0.0) return DEFAULT_PERCENT;
         return std::min(value, 100.0);
     }
 
-    // Ghi ra đĩa ngay, để game có crash cũng không mất.
+    // Write to disk now so a crash does not lose it.
     inline void save() {
         if (geode::Mod::get()->saveData().isErr()) {
-            geode::log::warn("Khong luu duoc cai dat level");
+            geode::log::warn("Could not save level settings");
         }
     }
 
